@@ -21,7 +21,7 @@ def jar(group, artifact, version="*"):
     matches = sorted(path for path in (cache / group / artifact).glob(version + "/*/*.jar")
                      if path.name == artifact + "-" + path.parent.parent.name + ".jar")
     if not matches:
-        raise SystemExit("Missing cached compiler dependency; run :app:testGithubDebugUnitTest first")
+        raise SystemExit("Missing cached compiler dependency; run :app:testGithubFullDebugUnitTest first")
     return matches[0]
 
 
@@ -32,9 +32,9 @@ annotations = jar("org.jetbrains", "annotations", "13.0")
 coroutines = jar("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm", "1.8.0")
 protobuf_version = re.search(r"protobuf-java:([0-9.]+)", (repo / "app/build.gradle.kts").read_text()).group(1)
 protobuf = jar("com.google.protobuf", "protobuf-java", protobuf_version)
-protocol_classes = repo / "app/build/intermediates/javac/githubDebug/compileGithubDebugJavaWithJavac/classes"
+protocol_classes = repo / "app/build/intermediates/javac/githubFullDebug/compileGithubFullDebugJavaWithJavac/classes"
 if not (protocol_classes / "com/andrerinas/openheadunit/aap/protocol/proto/Media.class").is_file():
-    raise SystemExit("Missing compiled protocol classes; run :app:testGithubDebugUnitTest first")
+    raise SystemExit("Missing compiled protocol classes; run :app:testGithubFullDebugUnitTest first")
 compiler = [jar("org.jetbrains.kotlin", "kotlin-compiler-embeddable", kotlin), stdlib,
             jar("org.jetbrains.kotlin", "kotlin-reflect", "1.6.10"),
             jar("org.jetbrains.kotlin", "kotlin-script-runtime", kotlin), coroutines, annotations]
