@@ -94,10 +94,14 @@ android {
         // changed to Open Headunit. The code package and namespace stay openheadunit, so the
         // applicationId deliberately differs from the namespace, like com.google.talk for Hangouts.
         applicationId = "com.andrerinas.headunitrevived"
-        minSdk = 16
+        // ROM-style knob: -PminSdkOverride=21 raises the floor for modern-only builds.
+        // Default 16 keeps legacy headunits working.
+        minSdk = (findProperty("minSdkOverride") as String?)?.toIntOrNull() ?: 16
         targetSdk = 36
         versionCode = 131
-        versionName = "4.2.0"
+        // -PversionSuffix=-custom.1 appends to versionName (ROM-nightly style).
+        val versionSuffix = (findProperty("versionSuffix") as String?) ?: ""
+        versionName = "4.2.0$versionSuffix"
         setProperty("archivesBaseName", "${applicationId}_${versionName}")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         multiDexEnabled = true
@@ -107,6 +111,9 @@ android {
         // This is scanned at build time from values-XX directories
         buildConfigField("String", "AVAILABLE_LOCALES", "\"${availableLocales.joinToString(",")}\"")
         buildConfigField("String", "GIT_SHA", "\"$gitDescription\"")
+        // -PbuildTag="fleet-2026" shows in About like a ROM build tag.
+        buildConfigField("String", "BUILD_TAG", "\"${(findProperty("buildTag") as String?) ?: ""}\"")
+        buildConfigField("String", "VERSION_SUFFIX", "\"$versionSuffix\"")
 
         externalNativeBuild {
             cmake {
@@ -116,6 +123,12 @@ android {
     }
 
     flavorDimensions.add("distribution")
+    flavorDimensions.add("features")
+
+    // Feature toggles: -P<name>.enabled=true|false overrides the flavor default.
+    fun featureFlag(name: String, default: Boolean): String =
+        ((findProperty("$name.enabled") as String?)?.toBoolean() ?: default).toString()
+
     productFlavors {
         create("playstore") {
             dimension = "distribution"
@@ -124,6 +137,22 @@ android {
         create("github") {
             dimension = "distribution"
             // Default minSdk 16 from defaultConfig is used
+        }
+        // full = every optional module available (the default experience).
+        create("full") {
+            dimension = "features"
+            buildConfigField("Boolean", "OBD_ENABLED", featureFlag("obd", true))
+            buildConfigField("Boolean", "SESSION_RECORDING_ENABLED", featureFlag("recording", true))
+            buildConfigField("Boolean", "CARPLAY_NATIVE_ENABLED", featureFlag("carplay", true))
+            buildConfigField("Boolean", "ESP32_RELAY_ENABLED", featureFlag("esp32", true))
+        }
+        // core = minimal headunit: optional modules off/stripped.
+        create("core") {
+            dimension = "features"
+            buildConfigField("Boolean", "OBD_ENABLED", featureFlag("obd", false))
+            buildConfigField("Boolean", "SESSION_RECORDING_ENABLED", featureFlag("recording", false))
+            buildConfigField("Boolean", "CARPLAY_NATIVE_ENABLED", featureFlag("carplay", false))
+            buildConfigField("Boolean", "ESP32_RELAY_ENABLED", featureFlag("esp32", false))
         }
     }
 
@@ -257,9 +286,9 @@ android {
         variant.outputs
             .map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }
             .forEach { output ->
-                var outputFileName = "${variant.applicationId}_${variant.versionName}_debug.apk"
+                var outputFileName = "${variant.applicationId}_${variant.versionName}_${variant.flavorName}_debug.apk"
                 if(variant.buildType.name == "release") {
-                    outputFileName = "${variant.applicationId}_${variant.versionName}.apk"
+                    outputFileName = "${variant.applicationId}_${variant.versionName}_${variant.flavorName}.apk"
                     output.outputFileName = outputFileName
                 }
                 output.outputFileName = outputFileName

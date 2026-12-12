@@ -125,15 +125,19 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
             bootChannel.setShowBadge(false)
             notificationManager.createNotificationChannel(bootChannel)
 
-            val recordingChannel = NotificationChannel(sessionRecordingChannel, "Session Recording", NotificationManager.IMPORTANCE_LOW)
-            recordingChannel.description = "Shown when AAP protocol recording is active"
-            recordingChannel.setShowBadge(false)
-            notificationManager.createNotificationChannel(recordingChannel)
+            if (BuildConfig.SESSION_RECORDING_ENABLED) {
+                val recordingChannel = NotificationChannel(sessionRecordingChannel, "Session Recording", NotificationManager.IMPORTANCE_LOW)
+                recordingChannel.description = "Shown when AAP protocol recording is active"
+                recordingChannel.setShowBadge(false)
+                notificationManager.createNotificationChannel(recordingChannel)
+            }
 
-            val obdChannel = NotificationChannel(obdAlertsChannel, "OBD Alerts", NotificationManager.IMPORTANCE_HIGH)
-            obdChannel.description = "Vehicle warnings from the OBD adapter that need attention"
-            obdChannel.setShowBadge(false)
-            notificationManager.createNotificationChannel(obdChannel)
+            if (BuildConfig.OBD_ENABLED) {
+                val obdChannel = NotificationChannel(obdAlertsChannel, "OBD Alerts", NotificationManager.IMPORTANCE_HIGH)
+                obdChannel.description = "Vehicle warnings from the OBD adapter that need attention"
+                obdChannel.setShowBadge(false)
+                notificationManager.createNotificationChannel(obdChannel)
+            }
         }
 
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat

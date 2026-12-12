@@ -57,7 +57,7 @@ jobs:
       # VpnControl.kt lives solely in app/src/github. When that source-set
       # split is fixed, add an assemblePlaystoreDebug build here.
       - name: Assemble github debug APK
-        run: ./gradlew :app:assembleGithubDebug --stacktrace
+        run: ./gradlew :app:assembleGithubFullDebug --stacktrace
 
       - name: Upload debug APK
         if: always()
@@ -101,7 +101,7 @@ jobs:
           restore-keys: robolectric-
 
       - name: Run unit tests
-        run: ./gradlew :app:testGithubDebugUnitTest --stacktrace
+        run: ./gradlew :app:testGithubFullDebugUnitTest --stacktrace
 
       # Gradle populates the Kotlin compiler/runtime cache used by this host harness.
       # Explicit bash preserves a Python failure through tee, so this check fails too.
@@ -129,7 +129,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
-          report_paths: app/build/test-results/testGithubDebugUnitTest/*.xml
+          report_paths: app/build/test-results/testGithubFullDebugUnitTest/*.xml
           annotate_only: true
           detailed_summary: true
           include_passed: false
@@ -140,8 +140,8 @@ jobs:
         with:
           name: unit-test-report
           path: |
-            app/build/reports/tests/testGithubDebugUnitTest
-            app/build/test-results/testGithubDebugUnitTest
+            app/build/reports/tests/testGithubFullDebugUnitTest
+            app/build/test-results/testGithubFullDebugUnitTest
           if-no-files-found: warn
 
   source-checks:
@@ -219,7 +219,7 @@ jobs:
       # -PlintGate runs NewApi, InlinedApi, StringFormatMatches and StringFormatInvalid only,
       # and fails on any finding not in app/lint-baseline-gate.xml (see app/build.gradle.kts).
       - name: Run lint gate
-        run: ./gradlew :app:lintGithubDebug -PlintGate --stacktrace
+        run: ./gradlew :app:lintGithubFullDebug -PlintGate --stacktrace
 
       - name: Summarise new findings
         if: ${{ failure() }}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  "core" features flavor: minimal headunit build.
+
+  Strips the optional OBD smart-car components so a core APK carries no OBD
+  service/activity surface. The OBD code still compiles (it lives in the main
+  source set); BuildConfig.OBD_ENABLED is false here, so no UI or service path
+  activates it. Add more <service>/<activity> tools:node="remove" entries as
+  optional modules grow.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <service
+            android:name="com.andrerinas.openheadunit.obd.ObdService"
+            android:exported="false"
+            tools:node="remove" />
+        <activity
+            android:name="com.andrerinas.openheadunit.obd.ui.ObdGaugeActivity"
+            android:exported="false"
+            tools:node="remove" />
+    </application>
+</manifest>
