@@ -1,11 +1,16 @@
 package com.andrerinas.openheadunit.view
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
@@ -26,6 +31,13 @@ import com.andrerinas.openheadunit.aap.NightOverlayOptions
 import com.andrerinas.openheadunit.aap.NightOverlayRows
 import com.andrerinas.openheadunit.aap.NightOverlaySizes
 import com.andrerinas.openheadunit.aap.NightOverlayState
+import com.andrerinas.openheadunit.theme.BuiltInThemes
+import com.andrerinas.openheadunit.theme.OrganicPulse
+import com.andrerinas.openheadunit.theme.ThemeAccess
+import com.andrerinas.openheadunit.theme.ThemeBus
+import com.andrerinas.openheadunit.theme.ThemeId
+import com.andrerinas.openheadunit.theme.ThemeStore
+import com.andrerinas.openheadunit.theme.ThemeTokens
 import java.util.Date
 
 /** Covers the picture without hiding or detaching the decoder's surface. */
@@ -68,6 +80,57 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
         }
     }
 
+    // ---- Themed chrome: a Super Island pill and an ambient edge glow. STOCK never touches these. ----
+
+    /** Non-null only while a non-STOCK theme is active; null keeps the stock rendering untouched. */
+    private var themeTokens: ThemeTokens? = null
+
+    /** True once the stock views were restyled, so a switch back to STOCK can restore them. */
+    private var chromeThemed = false
+    private var themeOrganic = false
+    private var themeLiveAmbient = false
+    private var themeMotionScale = 1f
+    private var themeStore: ThemeStore? = null
+    private var attached = false
+
+    /** Corrected by onWindowVisibilityChanged; a view that is attached to a window is visible first. */
+    private var windowVisible = true
+    private var ambientTicking = false
+
+    /** 0..1 glow strength from OrganicPulse; the idle value when the pulse is off. */
+    private var glowPulse = ThemeAmbientFrame.IDLE_PULSE
+    private val ambientPaint = Paint()
+    private val ambientBounds = RectF()
+
+    /** Last distance warning color, so a themed accent never masks a turn warning. */
+    private var distanceWarningColor: Int? = null
+
+    private val themeChangeTick = Runnable {
+        if (attached) refreshThemeChrome()
+    }
+
+    /** ThemeBus may notify from any thread; every change is funnelled onto the main thread. */
+    private val themeListener: (ThemeTokens) -> Unit = { handler.post(themeChangeTick) }
+
+    /**
+     * Slow glow pulse for organic themes, one tick every ~250 ms scaled by motionScale.
+     * Plain Handler.postDelayed: the same primitive as the clock tick, no new threading.
+     */
+    private val ambientTick = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            if (!ambientActive()) {
+                ambientTicking = false
+                glowPulse = ThemeAmbientFrame.IDLE_PULSE
+                invalidate()
+                return
+            }
+            glowPulse = OrganicPulse.intensity(SystemClock.uptimeMillis())
+            invalidate()
+            handler.postDelayed(this, ambientTickMs())
+        }
+    }
+
     init {
         setBackgroundColor(Color.BLACK)
         isClickable = true
@@ -82,6 +145,8 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
             elevation = 201f
         }
         applyDebugNavColors()
+        // STOCK (or a ThemeBus that is not initialized yet) returns without touching a view.
+        refreshThemeChrome()
         setOnClickListener { hide() }
     }
 
@@ -150,6 +215,7 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
         visibility = VISIBLE
         bringToFront()
         clockTick.run()
+        syncAmbientTicker()
     }
 
     /** Called after the overlay hides, so a paused dimmer can come back. */
@@ -158,6 +224,7 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
     fun hide() {
         visibility = GONE
         handler.removeCallbacks(clockTick)
+        stopAmbientTicker()
         onHidden?.invoke()
     }
 
@@ -189,17 +256,17 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
             navigation?.distanceMeters,
             navigation?.timeToManeuverSeconds,
         )
-        distance.setTextColor(
-            when {
-                isSecondWarning(navigation?.distanceMeters, navigation?.timeToManeuverSeconds) ->
-                    "#FF1744".toColorInt()
+        distanceWarningColor = when {
+            isSecondWarning(navigation?.distanceMeters, navigation?.timeToManeuverSeconds) ->
+                "#FF1744".toColorInt()
 
-                isFirstWarning(navigation?.distanceMeters, navigation?.timeToManeuverSeconds) ->
-                    "#FFB000".toColorInt()
+            isFirstWarning(navigation?.distanceMeters, navigation?.timeToManeuverSeconds) ->
+                "#FFB000".toColorInt()
 
-                else -> Color.GRAY
-            },
-        )
+            else -> null
+        }
+        // A turn warning keeps its own color in every theme; the theme only colors the calm state.
+        distance.setTextColor(distanceWarningColor ?: themeTokens?.accent ?: Color.GRAY)
         distance.isVisible = distance.text.isNotBlank()
 
         road.text = navigation?.road.orEmpty()
@@ -316,6 +383,8 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
         setFixedTextSize(road, sizes.roadSp)
         setFixedTextSize(extraInfo, sizes.extraInfoSp)
         setFixedTextSize(title, sizes.titleSp)
+        // The pill layout is decided after the stock layout params above; STOCK leaves them as-is.
+        if (themeTokens != null) details.layoutParams = themedDetailsParams(density)
     }
 
     /**
@@ -390,6 +459,184 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
         }
     }
 
+    // ---- Themed chrome: Super Island pill, ambient edge glow, organic pulse. ----
+
+    /**
+     * The active theme tokens, or null for STOCK and for a ThemeBus that was never initialized.
+     * Every themed code path starts with this guard, so the stock overlay is never restyled.
+     */
+    private fun themedTokens(): ThemeTokens? {
+        if (!ThemeBus.isInitialized()) return null
+        if (ThemeBus.themeId() == ThemeId.STOCK) return null
+        return ThemeBus.tokens()
+    }
+
+    /**
+     * Applies the current theme, or restores the stock look after a switch back to STOCK.
+     * With STOCK and nothing ever themed this returns before touching a single view.
+     */
+    private fun refreshThemeChrome() {
+        val tokens = themedTokens()
+        if (tokens == null && !chromeThemed) return
+        themeTokens = tokens
+        if (tokens == null) {
+            themeOrganic = false
+            themeLiveAmbient = false
+            themeMotionScale = 1f
+            chromeThemed = false
+            applyStockChrome()
+            stopAmbientTicker()
+            return
+        }
+        val spec = BuiltInThemes.byId(ThemeBus.themeId())
+        themeOrganic = spec.organic
+        themeMotionScale = tokens.motionScale
+        // liveAmbient is persisted in ThemeAccess; ThemeBus exposes no read for it.
+        themeLiveAmbient = spec.organic && liveAmbientEnabled()
+        chromeThemed = true
+        applyThemedChrome(tokens)
+        syncAmbientTicker()
+        invalidate()
+    }
+
+    /** The user's ambient-motion switch, read once per theme refresh, never per frame. */
+    private fun liveAmbientEnabled(): Boolean {
+        val known = themeStore
+        if (known != null) return known.liveAmbient()
+        val appContext = context.applicationContext ?: context
+        val store = ThemeAccess.store(appContext)
+        themeStore = store
+        return store.liveAmbient()
+    }
+
+    /** Restyles the info rows into a top-centered rounded pill in the theme's colors. */
+    private fun applyThemedChrome(tokens: ThemeTokens) {
+        val density = resources.displayMetrics.density
+        val pill = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(tokens.surfaceElevated)
+            cornerRadius = ThemeAmbientFrame.radiusPx(tokens, density)
+            setStroke(
+                maxOf(1, (density * 0.5f).toInt()),
+                ThemeAmbientFrame.withAlpha(tokens.accent, PILL_BORDER_ALPHA),
+            )
+        }
+        details.background = pill
+        val horizontal = (PILL_PADDING_H_DP * density).toInt()
+        val vertical = (PILL_PADDING_V_DP * density).toInt()
+        details.setPadding(horizontal, vertical, horizontal, vertical)
+        details.minimumWidth = (PILL_MIN_WIDTH_DP * density).toInt()
+        details.layoutParams = themedDetailsParams(density)
+        // Key values in the accent, the supporting lines quiet; warnings keep their own color.
+        clock.setTextColor(tokens.accent)
+        maneuverTextFallback.setTextColor(tokens.accent)
+        distance.setTextColor(distanceWarningColor ?: tokens.accent)
+        road.setTextColor(tokens.textSecondary)
+        extraInfo.setTextColor(tokens.textSecondary)
+        title.setTextColor(tokens.textSecondary)
+        maneuverIcon.setColorFilter(tokens.accent)
+        details.requestLayout()
+    }
+
+    /** Puts every stock style back, for a switch from a theme to STOCK while the overlay is open. */
+    private fun applyStockChrome() {
+        val density = resources.displayMetrics.density
+        details.background = null
+        details.setPadding(0, 0, 0, 0)
+        details.minimumWidth = 0
+        val widthPx = if (configuredWidth > 0) configuredWidth else resources.displayMetrics.widthPixels
+        val heightPx = if (configuredHeight > 0) configuredHeight else resources.displayMetrics.heightPixels
+        val padding = (NightOverlaySizes.paddingDp(minOf(widthPx, heightPx) / density) * density).toInt()
+        details.layoutParams = LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+        ).apply {
+            leftMargin = padding
+            rightMargin = padding
+        }
+        clock.setTextColor(Color.GRAY)
+        maneuverTextFallback.setTextColor(Color.GRAY)
+        distance.setTextColor(distanceWarningColor ?: Color.GRAY)
+        road.setTextColor(Color.GRAY)
+        extraInfo.setTextColor(Color.GRAY)
+        title.setTextColor(Color.GRAY)
+        maneuverIcon.setColorFilter(Color.GRAY)
+        details.requestLayout()
+    }
+
+    /** Top-centered pill layout: wrap width so it stays island-sized, same text room as stock. */
+    private fun themedDetailsParams(density: Float): LayoutParams {
+        val params = LayoutParams(
+            LayoutParams.WRAP_CONTENT,
+            LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+        )
+        val side = (PILL_SIDE_MARGIN_DP * density).toInt()
+        params.leftMargin = side
+        params.rightMargin = side
+        val heightPx = when {
+            configuredHeight > 0 -> configuredHeight
+            height > 0 -> height
+            else -> 0
+        }
+        params.topMargin = if (heightPx > 0) {
+            maxOf((heightPx * PILL_TOP_SHARE).toInt(), (PILL_TOP_MIN_DP * density).toInt())
+        } else {
+            (PILL_TOP_MIN_DP * 2 * density).toInt()
+        }
+        return params
+    }
+
+    /** True only while an organic theme with live ambient motion is actually on screen. */
+    private fun ambientActive(): Boolean =
+        chromeThemed && themeTokens != null && themeOrganic && themeLiveAmbient &&
+            themeMotionScale > 0f && attached && windowVisible && isShown
+
+    /** One glow tick, scaled by the theme's motionScale (0 means the pulse is off entirely). */
+    private fun ambientTickMs(): Long =
+        (AMBIENT_TICK_MS * themeMotionScale).toLong()
+            .coerceIn(MIN_AMBIENT_TICK_MS, MAX_AMBIENT_TICK_MS)
+
+    /** Starts the glow tick once when it should run; stops it in every other state. */
+    private fun syncAmbientTicker() {
+        if (!ambientActive()) {
+            stopAmbientTicker()
+            return
+        }
+        if (ambientTicking) return
+        ambientTicking = true
+        handler.removeCallbacks(ambientTick)
+        handler.post(ambientTick)
+    }
+
+    private fun stopAmbientTicker() {
+        val wasTicking = ambientTicking
+        ambientTicking = false
+        handler.removeCallbacks(ambientTick)
+        if (wasTicking) {
+            glowPulse = ThemeAmbientFrame.IDLE_PULSE
+            invalidate()
+        }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        // STOCK: themeTokens stays null, so not a single extra pixel is painted over the stock look.
+        val tokens = themeTokens
+        if (tokens != null) {
+            // Under the children, above the black backdrop: the pill always reads over the glow.
+            ThemeAmbientFrame.draw(
+                canvas,
+                tokens,
+                resources.displayMetrics.density,
+                glowPulse,
+                ambientPaint,
+                ambientBounds,
+            )
+        }
+        super.dispatchDraw(canvas)
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val availableWidth = MeasureSpec.getSize(widthMeasureSpec)
         val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
@@ -414,17 +661,46 @@ class NightProjectionOverlay(context: Context) : FrameLayout(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        attached = true
+        ThemeBus.addListener(themeListener)
+        refreshThemeChrome()
         clockTick.run()
     }
 
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
-        if (visibility == VISIBLE) clockTick.run()
-        else handler.removeCallbacks(clockTick)
+        windowVisible = visibility == VISIBLE
+        if (visibility == VISIBLE) {
+            clockTick.run()
+            syncAmbientTicker()
+        } else {
+            handler.removeCallbacks(clockTick)
+            stopAmbientTicker()
+        }
     }
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(clockTick)
+        attached = false
+        windowVisible = false
+        stopAmbientTicker()
+        handler.removeCallbacks(themeChangeTick)
+        ThemeBus.removeListener(themeListener)
         super.onDetachedFromWindow()
+    }
+
+    private companion object {
+        /** Glow tick at motionScale 1; organic themes tick slower, sport is not animated at all. */
+        const val AMBIENT_TICK_MS = 250f
+        const val MIN_AMBIENT_TICK_MS = 80L
+        const val MAX_AMBIENT_TICK_MS = 1500L
+
+        const val PILL_BORDER_ALPHA = 0.25f
+        const val PILL_PADDING_H_DP = 16f
+        const val PILL_PADDING_V_DP = 12f
+        const val PILL_MIN_WIDTH_DP = 160f
+        const val PILL_SIDE_MARGIN_DP = 8f
+        const val PILL_TOP_SHARE = 0.04f
+        const val PILL_TOP_MIN_DP = 16f
     }
 }

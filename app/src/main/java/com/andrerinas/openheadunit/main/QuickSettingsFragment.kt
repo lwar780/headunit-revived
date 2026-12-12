@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.widget.CompoundButton
 import android.widget.EditText
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +21,9 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.aap.AapService
 import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
+import com.andrerinas.openheadunit.theme.ThemeBus
+import com.andrerinas.openheadunit.theme.ThemeId
+import com.andrerinas.openheadunit.theme.ThemeTokens
 import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.utils.AppLog
 import android.widget.Toast
@@ -45,6 +49,9 @@ class QuickSettingsFragment : DialogFragment() {
     private lateinit var toolbar: MaterialToolbar
 
     private var originalViewMode: Settings.ViewMode? = null
+    /** Repaints the setting tiles when ThemeBus changes; null while STOCK or between views. */
+    private var themeListener: ((ThemeTokens) -> Unit)? = null
+    private var tileAttachListener: RecyclerView.OnChildAttachStateChangeListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +78,18 @@ class QuickSettingsFragment : DialogFragment() {
 
         updateSettingsList()
         applyHudMirroring(view)
+        subscribeAppTheme(view)
+    }
+
+    override fun onDestroyView() {
+        themeListener?.let { ThemeBus.removeListener(it) }
+        themeListener = null
+        tileAttachListener?.let {
+            view?.findViewById<RecyclerView>(R.id.settingsRecyclerView)
+                ?.removeOnChildAttachStateChangeListener(it)
+        }
+        tileAttachListener = null
+        super.onDestroyView()
     }
 
     override fun onStart() {
@@ -86,6 +105,49 @@ class QuickSettingsFragment : DialogFragment() {
         } ?: run {
             view.scaleX = mirror
         }
+    }
+
+    /**
+     * A non-STOCK theme gives the settings rows the control-centre treatment: every row becomes
+     * a rounded card, and a row whose switch is on wears the soft accent instead. STOCK returns
+     * before any listener or paint is made.
+     */
+    private fun subscribeAppTheme(root: View) {
+        if (ThemeBus.themeId() == ThemeId.STOCK) return
+        val listener: (ThemeTokens) -> Unit = { tokens -> applyAppTheme(root, tokens) }
+        themeListener = listener
+        ThemeBus.addListener(listener)
+        root.findViewById<RecyclerView>(R.id.settingsRecyclerView)?.let { recycler ->
+            val attach = object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(child: View) {
+                    if (ThemeBus.themeId() != ThemeId.STOCK) styleSettingTile(child, ThemeBus.tokens())
+                }
+
+                override fun onChildViewDetachedFromWindow(child: View) = Unit
+            }
+            recycler.addOnChildAttachStateChangeListener(attach)
+            tileAttachListener = attach
+        }
+        // addListener does not fire on register, so paint once with what the bus has now.
+        applyAppTheme(root, ThemeBus.tokens())
+    }
+
+    private fun applyAppTheme(root: View, tokens: ThemeTokens) {
+        val recycler = root.findViewById<RecyclerView>(R.id.settingsRecyclerView) ?: return
+        // submitList binds on the next pass; styling now would see the previous children.
+        recycler.post {
+            if (!isAdded) return@post
+            for (index in 0 until recycler.childCount) {
+                styleSettingTile(recycler.getChildAt(index), tokens)
+            }
+        }
+    }
+
+    /** The switch is what makes a row "active"; the adapter's own listener stays untouched. */
+    private fun styleSettingTile(tile: View, tokens: ThemeTokens) {
+        val active = tile.findViewById<CompoundButton>(R.id.settingSwitch)?.isChecked == true
+        if (active) ThemeApply.applyPillStyle(tile, tokens) else ThemeApply.applyCardStyle(tile, tokens)
+        ThemeApply.applyTextColors(tile, tokens)
     }
 
     private fun updateSettingsList() {
@@ -244,6 +306,7 @@ class QuickSettingsFragment : DialogFragment() {
         ))
 
         settingsAdapter.submitList(items)
+        if (ThemeBus.themeId() != ThemeId.STOCK) view?.let { applyAppTheme(it, ThemeBus.tokens()) }
     }
 
     private fun notifyChange(needsViewRecreate: Boolean = false, needsAudioRestart: Boolean = false, sensorRefresh: Boolean = false, applyFullscreen: Boolean = false) {

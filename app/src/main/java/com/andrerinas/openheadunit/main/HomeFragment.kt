@@ -92,6 +92,9 @@ import com.andrerinas.openheadunit.view.HomePagesHintView
 import androidx.activity.OnBackPressedCallback
 import com.andrerinas.openheadunit.connection.CommManager
 import com.andrerinas.openheadunit.connection.PhoneExitQuietPolicy
+import com.andrerinas.openheadunit.theme.ThemeBus
+import com.andrerinas.openheadunit.theme.ThemeId
+import com.andrerinas.openheadunit.theme.ThemeTokens
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
 
@@ -161,6 +164,8 @@ class HomeFragment : Fragment() {
     private var cardFitPending = false
     /** Watches MainActivity's status notices, which come and go on its schedule, not the home's renders. */
     private var noticesLayoutListener: View.OnLayoutChangeListener? = null
+    /** Repaints the themed home when ThemeBus changes; null while STOCK or between views. */
+    private var themeListener: ((ThemeTokens) -> Unit)? = null
     /**
      * The widgets under the favorites had no room on this screen, so they are on a page of their
      * own. Decided once per home view: the screen does not change size without a new one.
@@ -264,6 +269,7 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         renderHome()
+        subscribeAppTheme(view)
 
         activity?.findViewById<View>(R.id.status_notices)?.let { notices ->
             val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
@@ -1099,6 +1105,7 @@ class HomeFragment : Fragment() {
         val frame = LayoutInflater.from(ctx).inflate(R.layout.item_home_widget, parent, false) as ViewGroup
         frame.addView(hosted, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         HomeUiHelper.paintWidgetSlot(ctx, frame, palette)
+        themeWidgetFrame(frame)
         frame.setOnLongClickListener { showWidgetMenu(appWidgetId, pageIndex) }
         (hosted as? HomeWidgetHostView)?.onLongPress = { showWidgetMenu(appWidgetId, pageIndex) }
         val padding = ctx.resources.getDimensionPixelSize(R.dimen.home_widget_padding)
@@ -1388,6 +1395,7 @@ class HomeFragment : Fragment() {
             )
         )
         HomeUiHelper.paintWidgetSlot(ctx, frame, palette)
+        themeWidgetFrame(frame)
         // The width the widget asks for is the smallest it draws at. The row scrolls rather than
         // squeezing it, and a narrow widget still gets a tile sized square. On the compact home the
         // row is the whole width, so the widget gives up the little the "+" needs and reflows.
@@ -2583,6 +2591,8 @@ class HomeFragment : Fragment() {
         super.onDestroyView()
         noticesLayoutListener?.let { activity?.findViewById<View>(R.id.status_notices)?.removeOnLayoutChangeListener(it) }
         noticesLayoutListener = null
+        themeListener?.let { ThemeBus.removeListener(it) }
+        themeListener = null
         // The next view builds its widgets again; the host must not keep this one's alive.
         HomeWidgets.releaseViews()
     }
@@ -2615,6 +2625,40 @@ class HomeFragment : Fragment() {
         Aa174Notice.dismiss()
         view?.removeCallbacks(pagesHintCheck)
         pagesHint?.close(HomePagesHintView.Reason.LEFT)
+    }
+
+    /**
+     * A non-STOCK theme paints the home its own way: the root carries the gradient and every
+     * widget sits on a themed card. STOCK returns before touching anything, so its look is
+     * exactly the one HomeUiHelper draws.
+     */
+    private fun subscribeAppTheme(root: View) {
+        if (ThemeBus.themeId() == ThemeId.STOCK) return
+        val listener: (ThemeTokens) -> Unit = { tokens -> applyAppTheme(root, tokens) }
+        themeListener = listener
+        ThemeBus.addListener(listener)
+        // addListener does not fire on register, so paint once with what the bus has now.
+        applyAppTheme(root, ThemeBus.tokens())
+    }
+
+    private fun applyAppTheme(root: View, tokens: ThemeTokens) {
+        ThemeApply.applyGradientBackground(root, tokens)
+        styleAppWidgetFrames(root, tokens)
+    }
+
+    /** Widget frames are inflated from item_home_widget, where any number share the one id. */
+    private fun styleAppWidgetFrames(view: View, tokens: ThemeTokens) {
+        if (view.id == R.id.home_widget_frame) ThemeApply.applyCardStyle(view, tokens, accentStroke = true)
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) styleAppWidgetFrames(view.getChildAt(index), tokens)
+        }
+    }
+
+    /** Called where a widget frame is created, next to paintWidgetSlot. */
+    private fun themeWidgetFrame(frame: View) {
+        if (ThemeBus.themeId() != ThemeId.STOCK) {
+            ThemeApply.applyCardStyle(frame, ThemeBus.tokens(), accentStroke = true)
+        }
     }
 
     private fun applyLayoutSettings(root: View, homeSettings: Settings) {

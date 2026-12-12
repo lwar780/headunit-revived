@@ -33,6 +33,9 @@ import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.main.AppDrawerTabsPolicy.Tab
 import com.andrerinas.openheadunit.main.settings.SettingsDrawables
 import com.andrerinas.openheadunit.main.settings.SettingsPalette
+import com.andrerinas.openheadunit.theme.ThemeBus
+import com.andrerinas.openheadunit.theme.ThemeId
+import com.andrerinas.openheadunit.theme.ThemeTokens
 import com.andrerinas.openheadunit.utils.AppLog
 import com.andrerinas.openheadunit.utils.ToastUtils
 import com.google.android.material.appbar.MaterialToolbar
@@ -205,6 +208,9 @@ class AppDrawerFragment : DialogFragment() {
     private var adapter: AppDrawerAdapter? = null
     private var tabGroup: MaterialButtonToggleGroup? = null
     private var emptyView: TextView? = null
+    /** Repaints the drawer when ThemeBus changes; null while STOCK or between views. */
+    private var themeListener: ((ThemeTokens) -> Unit)? = null
+    private var itemAttachListener: RecyclerView.OnChildAttachStateChangeListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -222,6 +228,12 @@ class AppDrawerFragment : DialogFragment() {
         adapter = null
         tabGroup = null
         emptyView = null
+        themeListener?.let { ThemeBus.removeListener(it) }
+        themeListener = null
+        itemAttachListener?.let {
+            view?.findViewById<RecyclerView>(R.id.rv_apps)?.removeOnChildAttachStateChangeListener(it)
+        }
+        itemAttachListener = null
         super.onDestroyView()
     }
 
@@ -244,6 +256,36 @@ class AppDrawerFragment : DialogFragment() {
         }
     }
 
+    /**
+     * A non-STOCK theme backs the drawer with the theme's gradient and wears its text colour.
+     * STOCK returns before any listener or paint is made.
+     */
+    private fun subscribeAppTheme(root: View) {
+        if (ThemeBus.themeId() == ThemeId.STOCK) return
+        val listener: (ThemeTokens) -> Unit = { tokens -> applyAppTheme(root, tokens) }
+        themeListener = listener
+        ThemeBus.addListener(listener)
+        // Grid cells bind after the first query lands, so recolour each one as it attaches.
+        root.findViewById<RecyclerView>(R.id.rv_apps)?.let { recycler ->
+            val attach = object : RecyclerView.OnChildAttachStateChangeListener {
+                override fun onChildViewAttachedToWindow(child: View) {
+                    if (ThemeBus.themeId() != ThemeId.STOCK) ThemeApply.applyTextColors(child, ThemeBus.tokens())
+                }
+
+                override fun onChildViewDetachedFromWindow(child: View) = Unit
+            }
+            recycler.addOnChildAttachStateChangeListener(attach)
+            itemAttachListener = attach
+        }
+        // addListener does not fire on register, so paint once with what the bus has now.
+        applyAppTheme(root, ThemeBus.tokens())
+    }
+
+    private fun applyAppTheme(root: View, tokens: ThemeTokens) {
+        ThemeApply.applyGradientBackground(root, tokens)
+        ThemeApply.applyTextColors(root, tokens)
+    }
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -259,6 +301,7 @@ class AppDrawerFragment : DialogFragment() {
         val tvEmpty = view.findViewById<TextView>(R.id.tv_empty)
         emptyView = tvEmpty
         setUpTabs(view)
+        subscribeAppTheme(view)
 
         toolbar.setNavigationOnClickListener {
             closeDrawer()

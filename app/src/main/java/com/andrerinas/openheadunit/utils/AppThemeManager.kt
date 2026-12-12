@@ -18,6 +18,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.MutableLiveData
 import com.andrerinas.openheadunit.contract.LocationUpdateIntent
 import java.util.Calendar
+import com.andrerinas.openheadunit.theme.ThemeAccess
+import com.andrerinas.openheadunit.theme.ThemeBus
+import com.andrerinas.openheadunit.obd.drive.DriveState
+import com.andrerinas.openheadunit.obd.drive.DriveStateHub
 
 class AppThemeManager(
     private val context: Context,
@@ -295,6 +299,7 @@ class AppThemeManager(
         AppLog.d("AppThemeManager: Setting night mode to ${if (isNight) "NIGHT" else "DAY"}")
         AppCompatDelegate.setDefaultNightMode(mode)
         signalThemeChange()
+        ThemeBus.updateNight(isNight)
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -372,6 +377,11 @@ class AppThemeManager(
                 else -> return
             }
             AppCompatDelegate.setDefaultNightMode(mode)
+            when (mode) {
+                AppCompatDelegate.MODE_NIGHT_NO -> ThemeBus.updateNight(false)
+                AppCompatDelegate.MODE_NIGHT_YES -> ThemeBus.updateNight(true)
+                else -> {} // FOLLOW_SYSTEM: night state unknown, keep last known
+            }
             signalThemeChange()
         }
 
@@ -393,6 +403,11 @@ class AppThemeManager(
                     reapply(context, settings)
                 }
                 return
+            }
+            if (!ThemeBus.isInitialized()) {
+                ThemeBus.init(ThemeAccess.store(context))
+                // Drive-aware theming: MOVING forces the night palette, PARKED restores it.
+                DriveStateHub.addListener { ThemeBus.updateDriveMoving(it == DriveState.MOVING) }
             }
             com.andrerinas.openheadunit.App.appThemeManager?.stop()
             com.andrerinas.openheadunit.App.appThemeManager = null

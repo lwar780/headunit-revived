@@ -64,7 +64,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-github-debug-apk
-          path: app/build/outputs/apk/github/debug/*.apk
+          path: app/build/outputs/apk/githubFull/debug/*.apk
           if-no-files-found: warn
 
   unit-test:
@@ -228,7 +228,7 @@ jobs:
             echo "### New lint findings"
             echo "A call above minSdk 16 crashes old units; guard it with Build.VERSION.SDK_INT or use an older API."
             echo '```'
-            grep -E "Error: " app/build/reports/lint-results-githubDebug.txt | head -n 50 || true
+            grep -E "Error: " app/build/reports/lint-results-githubFullDebug.txt | head -n 50 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -237,7 +237,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: lint-gate-report
-          path: app/build/reports/lint-results-githubDebug.*
+          path: app/build/reports/lint-results-githubFullDebug.*
           if-no-files-found: ignore
 
   dex-api-check:

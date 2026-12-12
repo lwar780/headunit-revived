@@ -48,5 +48,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: open-headunit-github-debug
-          path: app/build/outputs/apk/github/debug/*.apk
+          path: app/build/outputs/apk/githubFull/debug/*.apk
           if-no-files-found: error

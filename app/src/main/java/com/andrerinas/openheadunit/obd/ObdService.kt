@@ -17,6 +17,8 @@ import com.andrerinas.openheadunit.obd.analytics.AlternatorBatteryAnalyzer
 import com.andrerinas.openheadunit.obd.analytics.DtcPreMonitorAnalyzer
 import com.andrerinas.openheadunit.obd.analytics.O2CatalystAnalyzer
 import com.andrerinas.openheadunit.obd.analytics.OilLifeAnalyzer
+import com.andrerinas.openheadunit.obd.analytics.FuelRangeAnalyzer
+import com.andrerinas.openheadunit.obd.drive.DriveFusionDetector
 import com.andrerinas.openheadunit.obd.protocol.Elm327Protocol
 import com.andrerinas.openheadunit.obd.protocol.transport.ObdTransportFactory
 import com.andrerinas.openheadunit.obd.protocol.transport.TcpObdTransport
@@ -37,12 +39,17 @@ class ObdService : Service() {
     private val lifecycleLock = Any()
     private val historyLock = Any()
     private val history = ArrayList<ObdSample>()
-    private val analyzers: List<HealthAnalyzer> = listOf(
-        AlternatorBatteryAnalyzer(),
-        O2CatalystAnalyzer(),
-        DtcPreMonitorAnalyzer(),
-        OilLifeAnalyzer(),
-    )
+    private val analyzers: List<HealthAnalyzer> by lazy {
+        listOf(
+            AlternatorBatteryAnalyzer(),
+            O2CatalystAnalyzer(),
+            DtcPreMonitorAnalyzer(),
+            OilLifeAnalyzer(),
+            FuelRangeAnalyzer(Settings(applicationContext).tankCapacityLiters),
+        )
+    }
+    /** Accelerometer+OBD speed fusion feeding [com.andrerinas.openheadunit.obd.drive.DriveStateHub]. */
+    private val driveDetector = DriveFusionDetector()
     private val alertEngine: AlertEngine by lazy { AlertEngine(ObdAlertNotifier(applicationContext)) }
 
     // Guarded by lifecycleLock. Set once the session has built its adapter link; cleared in onDestroy.
@@ -59,6 +66,8 @@ class ObdService : Service() {
         super.onCreate()
         try {
             if (!enterForeground()) return
+            // Drive-aware theming works with or without an adapter: accelerometer alone suffices.
+            driveDetector.start(applicationContext)
             val settings = Settings(this)
             if (!settings.obdEnabled) {
                 Log.i(TAG, "OBD monitoring is off; stopping")
@@ -90,6 +99,7 @@ class ObdService : Service() {
             pair
         }
         synchronized(historyLock) { history.clear() }
+        driveDetector.stop()
         ObdState.update(null, null, ConnectionState.DISCONNECTED, terminalError)
         val releaser = Thread(Runnable { releaseAdapter(dyingProtocol, dyingTransport) }, "obd-teardown")
         releaser.isDaemon = true

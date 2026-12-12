@@ -17,6 +17,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -46,6 +47,8 @@ import com.google.android.material.textfield.TextInputEditText
 import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.main.settings.SettingHelpDialog
+import com.andrerinas.openheadunit.main.settings.SettingsDrawables
+import com.andrerinas.openheadunit.main.settings.SettingsPalette
 import com.andrerinas.openheadunit.app.BaseActivity
 import com.andrerinas.openheadunit.main.HomePrimaryPolicy.Connection
 import com.andrerinas.openheadunit.utils.AppLog
@@ -62,6 +65,9 @@ import java.io.File
 
 /** Long enough to read the blocked-location notice on a car screen and reach its button. */
 private const val LOCATION_NOTICE_DURATION_MS = 8000
+
+/** Marks the additive theme-picker entry so a view rebuild cannot insert it twice. */
+private const val THEME_PICKER_ROW_TAG = "customization_theme_picker_row"
 
 class CustomizationFragment : Fragment() {
 
@@ -211,6 +217,7 @@ class CustomizationFragment : Fragment() {
         SettingHelpDialog.addToolbarHelp(toolbar, toolbar.title, R.string.customization_screen_help, "customization")
 
         customizationMainContent = view.findViewById(R.id.customization_main_content)
+        addThemePickerEntry(view)
 
         // Background Image views
         bgDefaultView = view.findViewById(R.id.bg_default_view)
@@ -1262,6 +1269,97 @@ class CustomizationFragment : Fragment() {
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
+
+    /**
+     * Adds the theme picker entry to the scroll content, copying the `card_ui_scale` row style.
+     * Built in code so the slice adds no layout resource; the row is inserted first so the
+     * picker is reachable without scrolling past every background and color option.
+     */
+    private fun addThemePickerEntry(root: View) {
+        val content = root.findViewById<View>(R.id.card_ui_scale)?.parent as? LinearLayout ?: return
+        if (content.findViewWithTag<View>(THEME_PICKER_ROW_TAG) != null) return
+
+        val ctx = requireContext()
+        val colors = SettingsPalette.from(ctx)
+        val row = LinearLayout(ctx).apply {
+            tag = THEME_PICKER_ROW_TAG
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            isClickable = true
+            isFocusable = true
+            background = themePickerRowBackground(ctx)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(16) }
+            setOnClickListener { openThemePicker() }
+        }
+
+        val line = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val textColumn = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        textColumn.addView(TextView(ctx).apply {
+            text = ctx.getString(R.string.onb_appearance_theme_label)
+            textSize = 16f
+            setTextColor(colors.onSurface)
+        })
+        textColumn.addView(TextView(ctx).apply {
+            text = "Choose a palette and accent color"
+            textSize = 14f
+            setTextColor(colors.onSurfaceVariant)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+        })
+        line.addView(textColumn)
+        line.addView(ImageView(ctx).apply {
+            setImageDrawable(SettingsDrawables.tinted(ctx, R.drawable.ic_chevron_right, colors.onSurfaceVariant))
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+        })
+        row.addView(line)
+        content.addView(row, 0)
+    }
+
+    /** The existing row background, with the pressed tint the XML rows get from `foreground`. */
+    private fun themePickerRowBackground(ctx: Context): Drawable {
+        val normal = ContextCompat.getDrawable(ctx, R.drawable.bg_setting_single)
+            ?: return ColorDrawable(Color.TRANSPARENT)
+        val pressed = normal.constantState?.newDrawable()?.mutate()?.apply {
+            setColorFilter(Color.argb(0x1F, 0, 0, 0), PorterDuff.Mode.SRC_ATOP)
+        }
+        return StateListDrawable().apply {
+            if (pressed != null) addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    /**
+     * Hosts the picker as a full-screen sibling in the activity content, on the fragment back
+     * stack. This mirrors DarkModeFragment's Fragment hosting without adding a nav-graph
+     * destination, which would be a resource edit outside this slice.
+     */
+    private fun openThemePicker() {
+        val fm = requireActivity().supportFragmentManager
+        if (fm.findFragmentByTag(ThemePickerFragment.TAG) != null) return
+        fm.beginTransaction()
+            .setCustomAnimations(
+                android.R.anim.fade_in,
+                android.R.anim.fade_out,
+                android.R.anim.fade_in,
+                android.R.anim.fade_out
+            )
+            .add(android.R.id.content, ThemePickerFragment(), ThemePickerFragment.TAG)
+            .addToBackStack(ThemePickerFragment.TAG)
+            .commit()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroyView() {
         super.onDestroyView()

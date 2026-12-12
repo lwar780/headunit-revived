@@ -25,6 +25,7 @@ import com.andrerinas.openheadunit.main.HomeSurfaceOpacityPolicy
 import com.andrerinas.openheadunit.main.HomeWidgetsPolicy
 import com.andrerinas.openheadunit.input.MediaKeyRoutingPolicy
 import com.andrerinas.openheadunit.location.SpeedVolumePolicy
+import com.andrerinas.openheadunit.theme.ThemeId
 import com.andrerinas.openheadunit.view.PerformanceOverlayField
 import com.andrerinas.openheadunit.view.PerformanceOverlayPolicy
 import com.andrerinas.openheadunit.decoder.video.VideoFaultInjector
@@ -804,6 +805,37 @@ class Settings(private val context: Context) {
         get() = NightOverlayBackground.fromInt(prefs.getInt("night-overlay-background", NightOverlayBackground.BLACK.value))
             ?: NightOverlayBackground.BLACK
         set(value) { prefs.edit().putInt("night-overlay-background", value.value).apply() }
+
+    var themeId: ThemeId
+        get() = ThemeId.fromInt(prefs.getInt("theme-id", ThemeId.STOCK.value)) ?: ThemeId.STOCK
+        set(value) { prefs.edit().putInt("theme-id", value.value).apply() }
+
+    var accentHueShift: Int
+        get() = prefs.getInt("theme-accent-hue", 0).coerceIn(-180, 180)
+        set(value) { prefs.edit().putInt("theme-accent-hue", value.coerceIn(-180, 180)).apply() }
+
+    var autoSwitch: Boolean
+        get() = prefs.getBoolean("theme-auto-switch", true)
+        set(value) { prefs.edit().putBoolean("theme-auto-switch", value).apply() }
+
+    var liveAmbient: Boolean
+        get() = prefs.getBoolean("theme-live-ambient", true)
+        set(value) { prefs.edit().putBoolean("theme-live-ambient", value).apply() }
+
+    /** Drive-aware theming: MOVING forces the darker palette, PARKED restores the normal one. */
+    var driveAutoTheme: Boolean
+        get() = prefs.getBoolean("drive-auto-theme", true)
+        set(value) { prefs.edit().putBoolean("drive-auto-theme", value).apply() }
+
+    /** Overlay shows live speed/RPM pills only while parked; driving keeps chrome minimal. */
+    var driveAwareUi: Boolean
+        get() = prefs.getBoolean("drive-aware-ui", true)
+        set(value) { prefs.edit().putBoolean("drive-aware-ui", value).apply() }
+
+    /** Tank capacity in litres, used by the fuel-range estimator (PID 2F is only a percentage). */
+    var tankCapacityLiters: Int
+        get() = prefs.getInt("tank-capacity-liters", 55).coerceIn(5, 300)
+        set(value) { prefs.edit().putInt("tank-capacity-liters", value.coerceIn(5, 300)).apply() }
 
     @Deprecated("Use fullscreenMode instead")
     var startInFullscreenMode: Boolean

@@ -57,15 +57,17 @@ class ObdPidDecoder {
      * - byte2 bits 7-4 and 3-0: third and fourth digits, hex nibbles.
      *
      * Example: `47 01 71` → `P0171`. `47 C1 71` → `U0171`. `00 00` pairs are padding and
-     * skipped. Returns an empty list for malformed input or an odd number of payload bytes.
+     * skipped. Malformed input yields an empty list; a lone trailing payload byte is padding
+     * real adapters add, so it is ignored rather than rejecting the whole report.
      */
     fun decodePendingDtc(response: String): List<String> = runCatching {
         val bytes = parseHex(normalize(response)) ?: return@runCatching emptyList<String>()
         if (bytes.isEmpty() || bytes[0] != MODE07_RESPONSE) return@runCatching emptyList<String>()
-        if ((bytes.size - 1) % 2 != 0) return@runCatching emptyList<String>()
+        // A lone trailing byte (odd data count) is padding real adapters add inconsistently;
+        // decode the complete pairs and ignore the orphan instead of rejecting the report.
         val codes = mutableListOf<String>()
         var i = 1
-        while (i < bytes.size) {
+        while (i + 1 < bytes.size) {
             val hi = bytes[i]
             val lo = bytes[i + 1]
             if (hi != 0 || lo != 0) codes.add(decodeDtc(hi, lo))
