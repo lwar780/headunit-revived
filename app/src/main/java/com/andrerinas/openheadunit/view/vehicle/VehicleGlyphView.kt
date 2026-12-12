@@ -40,8 +40,6 @@ class VehicleGlyphView @JvmOverloads constructor(
     }
 
     private val roadPath = Path()
-    private val bodyPath = Path()
-    private val wheelPath = Path()
 
     private var tokens: ThemeTokens = ThemeBus.tokens()
     private var moving = false
@@ -128,23 +126,16 @@ class VehicleGlyphView @JvmOverloads constructor(
         val carH = h * 0.42f
         val left = (w - carW) / 2f
         val topCar = h - carH - h * 0.05f
-        val radius = CarGlyph.cornerRadius(carW)
-        bodyPath.reset()
-        bodyPath.addRoundRect(left, topCar, left + carW, topCar + carH, radius, radius, Path.Direction.CW)
         bodyPaint.color = tokens.accent
-        canvas.drawPath(bodyPath, bodyPaint)
+        // Plain rects: drawRoundRect/addRoundRect trip NewApi at min 16.
+        canvas.drawRect(left, topCar, left + carW, topCar + carH, bodyPaint)
 
         wheelPaint.color = tokens.surfaceElevated
-        val wheelRadius = carW * 0.05f
         for (wheel in CarGlyph.wheelRects(carW, carH)) {
-            // Path.addRoundRect(float...) exists since API 1; Canvas.drawRoundRect needs 21.
-            wheelPath.reset()
-            wheelPath.addRoundRect(
+            canvas.drawRect(
                 left + wheel.left, topCar + wheel.top,
-                left + wheel.right, topCar + wheel.bottom,
-                wheelRadius, wheelRadius, Path.Direction.CW,
+                left + wheel.right, topCar + wheel.bottom, wheelPaint,
             )
-            canvas.drawPath(wheelPath, wheelPaint)
         }
 
         hoodPaint.color = tokens.textPrimary
