@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -42,7 +41,7 @@ class VehicleGlyphView @JvmOverloads constructor(
 
     private val roadPath = Path()
     private val bodyPath = Path()
-    private val bodyRectF = RectF()
+    private val wheelPath = Path()
 
     private var tokens: ThemeTokens = ThemeBus.tokens()
     private var moving = false
@@ -131,18 +130,21 @@ class VehicleGlyphView @JvmOverloads constructor(
         val topCar = h - carH - h * 0.05f
         val radius = CarGlyph.cornerRadius(carW)
         bodyPath.reset()
-        bodyRectF.set(left, topCar, left + carW, topCar + carH)
-        bodyPath.addRoundRect(bodyRectF, radius, radius, Path.Direction.CW)
+        bodyPath.addRoundRect(left, topCar, left + carW, topCar + carH, radius, radius, Path.Direction.CW)
         bodyPaint.color = tokens.accent
         canvas.drawPath(bodyPath, bodyPaint)
 
         wheelPaint.color = tokens.surfaceElevated
         val wheelRadius = carW * 0.05f
         for (wheel in CarGlyph.wheelRects(carW, carH)) {
-            canvas.drawRoundRect(
-                left + wheel.left, topCar + wheel.top, left + wheel.right, topCar + wheel.bottom,
-                wheelRadius, wheelRadius, wheelPaint,
+            // Path.addRoundRect(float...) exists since API 1; Canvas.drawRoundRect needs 21.
+            wheelPath.reset()
+            wheelPath.addRoundRect(
+                left + wheel.left, topCar + wheel.top,
+                left + wheel.right, topCar + wheel.bottom,
+                wheelRadius, wheelRadius, Path.Direction.CW,
             )
+            canvas.drawPath(wheelPath, wheelPaint)
         }
 
         hoodPaint.color = tokens.textPrimary
