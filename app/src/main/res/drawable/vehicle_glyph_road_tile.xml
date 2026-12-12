@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seamless vertical road tile: asphalt band + one center lane dash.
+     Tile vertically (BitmapShader REPEAT) with dashes never touching edges. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="48dp"
+    android:viewportWidth="16"
+    android:viewportHeight="48">
+    <path android:fillColor="#FF3A3A3E" android:pathData="M0,0 H16 V48 H0 Z" />
+    <path android:fillColor="#FFE8E8E8" android:pathData="M7,12 H9 V36 H7 Z" />
+</vector>

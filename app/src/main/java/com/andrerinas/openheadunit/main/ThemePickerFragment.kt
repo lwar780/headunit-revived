@@ -30,6 +30,7 @@ import com.andrerinas.openheadunit.theme.ThemeColorMath
 import com.andrerinas.openheadunit.theme.ThemeId
 import com.andrerinas.openheadunit.theme.ThemeSpec
 import com.andrerinas.openheadunit.theme.ThemeStore
+import com.andrerinas.openheadunit.view.vehicle.VehicleGlyphView
 
 /**
  * Full-screen theme picker: one card per [BuiltInThemes.ALL] palette with a live gradient
@@ -46,6 +47,7 @@ class ThemePickerFragment : Fragment() {
         private const val HUE_RANGE = 180
         private const val SWATCH_HEIGHT_DP = 48
         private const val ACCENT_DOT_DP = 12
+        private const val GLYPH_PREVIEW_DP = 160
     }
 
     private lateinit var store: ThemeStore
@@ -161,6 +163,15 @@ class ThemePickerFragment : Fragment() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(12) }
         })
+
+        val glyphPreview = VehicleGlyphView(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(GLYPH_PREVIEW_DP)
+            ).apply { bottomMargin = dp(16) }
+            contentDescription = "Live vehicle glyph preview"
+        }
+        content.addView(glyphPreview)
 
         for (spec in BuiltInThemes.ALL) {
             content.addView(buildCard(spec))
