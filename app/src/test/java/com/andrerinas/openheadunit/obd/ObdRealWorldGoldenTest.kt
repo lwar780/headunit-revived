@@ -118,10 +118,11 @@ class ObdRealWorldGoldenTest {
             OilLifeAnalyzer(),
         )
 
-        for (analyzer in analyzers) {
             val alarms = analyzer.analyze(samples)
                 .filter { it.severity == Severity.WARNING || it.severity == Severity.CRITICAL }
-            assertThat(alarms).named("${analyzer.id} false alarm").isEmpty()
+            check(alarms.isEmpty()) {
+                "${analyzer.id} raised a false alarm on a healthy idle car: ${alarms.map { it.title }}"
+            }
         }
     }
 }
