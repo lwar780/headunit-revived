@@ -27,7 +27,8 @@ class DrivePolicyTest {
         policy.feedSpeed(42.0, 0L) // moving first
         val beforeDwell = policy.feedSpeed(0.5, DrivePolicy.PARKED_DWELL_MS - 1)
         assertEquals(DriveState.MOVING, beforeDwell)
-        val afterDwell = policy.feedSpeed(0.5, DrivePolicy.PARKED_DWELL_MS)
+        // Dwell accumulates from the first low-speed sample (t=9999); PARKED lands a full dwell later.
+        val afterDwell = policy.feedSpeed(0.5, DrivePolicy.PARKED_DWELL_MS * 2)
         assertEquals(DriveState.PARKED, afterDwell)
     }
 
@@ -52,9 +53,10 @@ class DrivePolicyTest {
         val quiet = 0.01
         policy.feedAccelerometer(loud, 2_000L)
         assertEquals(DriveState.MOVING, policy.state)
-        policy.feedAccelerometer(quiet, 3_000L)
-        assertEquals(DriveState.MOVING, policy.state) // dwell not elapsed yet
-        policy.feedAccelerometer(quiet, 3_000L + DrivePolicy.PARKED_DWELL_MS)
+        // Once the loud sample ages out of the window, the quiet feed starts the dwell.
+        policy.feedAccelerometer(quiet, 6_000L)
+        assertEquals(DriveState.MOVING, policy.state) // dwell just started
+        policy.feedAccelerometer(quiet, 6_000L + DrivePolicy.PARKED_DWELL_MS)
         assertEquals(DriveState.PARKED, policy.state)
     }
 
@@ -73,7 +75,9 @@ class DrivePolicyTest {
         policy.feedAccelerometer(1.0, 0L) // loud but alone
         // Feed a quiet sample far beyond the window: old loud sample evicted, quiet-only RMS
         // is below threshold, dwell from first sample has elapsed -> PARKED.
-        val state = policy.feedAccelerometer(0.0, DrivePolicy.ACCEL_WINDOW_MS + DrivePolicy.PARKED_DWELL_MS)
+        val held = policy.feedAccelerometer(0.0, DrivePolicy.ACCEL_WINDOW_MS + 1_000L)
+        assertEquals(DriveState.MOVING, held) // loud sample evicted; dwell just started
+        val state = policy.feedAccelerometer(0.0, DrivePolicy.ACCEL_WINDOW_MS + 1_000L + DrivePolicy.PARKED_DWELL_MS)
         assertEquals(DriveState.PARKED, state)
     }
 }
