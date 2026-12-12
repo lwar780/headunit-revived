@@ -3397,4 +3397,19 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("external-bt-zj-socket-transport", false)
         set(value) = prefs.edit().putBoolean("external-bt-zj-socket-transport", value).apply()
 
+    // OBD smart-car monitoring (ObdService). Off by default; turning it off stops the service.
+    var obdEnabled: Boolean
+        get() = prefs.getBoolean("obd-enabled", false)
+        set(value) { prefs.edit().putBoolean("obd-enabled", value).apply() }
+
+    // "ble" or "tcp".
+    var obdTransportType: String
+        get() = prefs.getString("obd-transport-type", "ble") ?: "ble"
+        set(value) { prefs.edit().putString("obd-transport-type", value).apply() }
+
+    // Bluetooth MAC for "ble", or host[:port] for "tcp".
+    var obdAdapterAddress: String
+        get() = prefs.getString("obd-adapter-address", "") ?: ""
+        set(value) { prefs.edit().putString("obd-adapter-address", value).apply() }
+
 }

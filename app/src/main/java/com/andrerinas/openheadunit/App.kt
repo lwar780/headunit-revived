@@ -129,6 +129,11 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
             recordingChannel.description = "Shown when AAP protocol recording is active"
             recordingChannel.setShowBadge(false)
             notificationManager.createNotificationChannel(recordingChannel)
+
+            val obdChannel = NotificationChannel(obdAlertsChannel, "OBD Alerts", NotificationManager.IMPORTANCE_HIGH)
+            obdChannel.description = "Vehicle warnings from the OBD adapter that need attention"
+            obdChannel.setShowBadge(false)
+            notificationManager.createNotificationChannel(obdChannel)
         }
 
         // Register the main broadcast receiver safely for Android 14+ using ContextCompat
@@ -227,6 +232,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
         const val defaultChannel = "headunit_service_v2"
         const val bootStartChannel = "headunit_boot_start"
         const val sessionRecordingChannel = "headunit_session_recording"
+        const val obdAlertsChannel = "obd_alerts"
         val appStartTime = SystemClock.elapsedRealtime()
         var appThemeManager: AppThemeManager? = null
         var isPiPActive = false
