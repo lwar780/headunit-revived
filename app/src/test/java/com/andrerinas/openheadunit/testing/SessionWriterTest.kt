@@ -1,7 +1,7 @@
 package com.andrerinas.openheadunit.testing
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import com.google.common.truth.Truth.assertThat
 import org.junit.After
 import org.junit.Before
@@ -20,7 +20,7 @@ class SessionWriterTest {
 
     @Before
     fun setup() {
-        context = ApplicationProvider.getApplicationContext()
+        context = RuntimeEnvironment.getApplication()
         SessionWriter.deleteAllSessions(context)
     }
 

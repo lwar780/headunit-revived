@@ -122,7 +122,7 @@ class SessionAnonymizerTest {
             .setSong("Song Title")
             .setArtist("Artist Name")
             .setAlbum("Album Name")
-            .setAlbumart(ByteString.copyFrom(albumart))
+            .setAlbumArt(ByteString.copyFrom(albumart))
             .build()
 
         val message = AapMessage(Channel.ID_MPB, 0x3333, metadata)
@@ -133,7 +133,7 @@ class SessionAnonymizerTest {
         assertThat(sanitizedMeta.song).isEqualTo("Song Title")
         assertThat(sanitizedMeta.artist).isEqualTo("Artist Name")
         assertThat(sanitizedMeta.album).isEqualTo("Album Name")
-        assertThat(sanitizedMeta.albumart.size()).isEqualTo(0)
+        assertThat(sanitizedMeta.albumArt.size()).isEqualTo(0)
     }
 
     @Test
@@ -141,7 +141,7 @@ class SessionAnonymizerTest {
         val turnDetail = NavigationStatus.NextTurnDetail.newBuilder()
             .setRoad("Main Street")
             .setSide(NavigationStatus.NextTurnDetail.Side.LEFT)
-            .setNextturn(NavigationStatus.NextTurnDetail.NextEvent.TURN)
+            .setNextTurn(NavigationStatus.NextTurnDetail.NextEvent.TURN)
             .build()
 
         val message = AapMessage(Channel.ID_NAV, 0x4444, turnDetail)
@@ -150,7 +150,7 @@ class SessionAnonymizerTest {
         val sanitizedDetail = sanitized.parse(NavigationStatus.NextTurnDetail.newBuilder()).build()
 
         assertThat(sanitizedDetail.road).isEqualTo("[REDACTED]")
-        assertThat(sanitizedDetail.nextturn).isEqualTo(NavigationStatus.NextTurnDetail.NextEvent.TURN)
+        assertThat(sanitizedDetail.nextTurn).isEqualTo(NavigationStatus.NextTurnDetail.NextEvent.TURN)
     }
 
     @Test

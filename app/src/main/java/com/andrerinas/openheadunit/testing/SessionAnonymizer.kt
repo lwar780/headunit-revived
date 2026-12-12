@@ -134,7 +134,7 @@ object SessionAnonymizer {
             val proto = message.parse(com.andrerinas.openheadunit.aap.protocol.proto.MediaPlayback.MediaMetaData.newBuilder())
             val builder = proto.clone()
             // Clear album art (can be 50KB+, no debug value)
-            builder.clearAlbumart()
+            builder.clearAlbumArt()
             rebuildMessage(message, builder.build())
         } catch (e: Exception) {
             // Not all playback messages are MediaMetaData — pass through if parse fails

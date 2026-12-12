@@ -1,7 +1,7 @@
 package com.andrerinas.openheadunit.testing
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import com.andrerinas.openheadunit.aap.AapMessage
 import com.andrerinas.openheadunit.aap.protocol.Channel
 import com.andrerinas.openheadunit.utils.Settings
@@ -23,7 +23,7 @@ class AapProtocolRecorderTest {
 
     @Before
     fun setup() {
-        context = ApplicationProvider.getApplicationContext()
+        context = RuntimeEnvironment.getApplication()
         settings = Settings(context)
         recorder = AapProtocolRecorder(context, settings)
         SessionWriter.deleteAllSessions(context)
