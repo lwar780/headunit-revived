@@ -296,6 +296,7 @@ dependencies {
     testImplementation("org.mockito:mockito-core:5.14.2")
     // Runs the parts that need real Android classes (theme attributes, drawables) on the JVM.
     testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("com.google.truth:truth:1.1.5")
 
     implementation(project(":contract"))
 

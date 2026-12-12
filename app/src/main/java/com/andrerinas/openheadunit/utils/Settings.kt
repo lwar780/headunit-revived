@@ -2363,6 +2363,10 @@ class Settings(private val context: Context) {
     var appThemeManualEnd: Int
         get() = prefs.getInt("app-theme-manual-end", 420)
         set(value) { prefs.edit().putInt("app-theme-manual-end", value).apply() }
+    var sessionRecordingEnabled: Boolean
+        get() = prefs.getBoolean("session-recording-enabled", false)
+        set(value) { prefs.edit().putBoolean("session-recording-enabled", value).apply() }
+
     // The stored key keeps the old spelling: renaming it would reset the setting on every unit.
     var showPerformanceOverlay: Boolean
         get() = prefs.getBoolean("show-fps-counter", false)

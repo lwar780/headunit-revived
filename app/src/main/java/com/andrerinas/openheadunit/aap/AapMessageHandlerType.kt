@@ -47,6 +47,9 @@ internal class AapMessageHandlerType(
         nightOverlayState?.navigation(presentationSession, navigation)
     }
 
+    /** Optional session recorder — set by AapService when recording is active. */
+    internal var sessionRecorder: com.andrerinas.openheadunit.testing.AapProtocolRecorder? = null
+
     override fun close() {
         presentationSession.retire()
         presentation.close {
@@ -69,6 +72,7 @@ internal class AapMessageHandlerType(
 
     @Throws(AapMessageHandler.HandleException::class)
     override fun handle(message: AapMessage) {
+        sessionRecorder?.recordMessage(message, com.andrerinas.openheadunit.testing.SessionFrame.Direction.FROM_CAR)
         // Anything slow here is time the socket is not read, audio included. Video has its own
         // thread now, so this should stay near zero; videoQueue is where its backlog shows up.
         val dispatchStartMs = android.os.SystemClock.elapsedRealtime()

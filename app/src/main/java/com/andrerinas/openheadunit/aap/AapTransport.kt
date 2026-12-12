@@ -1676,7 +1676,11 @@ class AapTransport(
         } == true
     }
 
+    /** Optional session recorder — set by AapService when recording is active. */
+    internal var sessionRecorder: com.andrerinas.openheadunit.testing.AapProtocolRecorder? = null
+
     fun send(message: AapMessage) {
+        sessionRecorder?.recordMessage(message, com.andrerinas.openheadunit.testing.SessionFrame.Direction.TO_CAR)
         // Screen/focus events can arrive while the handshake thread owns the connection. Do not
         // enqueue them for later replay or ask the TLS engine to wrap before AuthComplete.
         if (!tlsWriter.isReady) return
