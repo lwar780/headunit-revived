@@ -351,15 +351,23 @@
 
     </FrameLayout>
 
-    <!-- Splash Overlay for controlled delay and branding text -->
+    <!-- Splash Overlay for controlled delay and branding text.
+         The overlay is transparent on purpose: only the glyph and the branding are painted, so
+         the content underneath (main_content / the home screen) shows through around them. The
+         glyph self-listens to ThemeBus. -->
     <RelativeLayout
         android:id="@+id/splash_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/splash_background"
+        android:background="@android:color/transparent"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center">
+
+        <com.andrerinas.openheadunit.view.vehicle.VehicleGlyphView
+            android:id="@+id/glyph_splash"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
         <LinearLayout
             android:layout_width="wrap_content"
