@@ -10,9 +10,8 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.andrerinas.openheadunit.R
-import com.andrerinas.openheadunit.dashcam.DashcamPolicy
+import com.andrerinas.openheadunit.plugin.PluginRegistry
 import com.andrerinas.openheadunit.device.DeviceProfiles
-import com.andrerinas.openheadunit.utils.Settings
 import com.andrerinas.openheadunit.device.DeviceSpecificHeadUnitSettings
 import com.andrerinas.openheadunit.main.settings.SettingItem
 import com.andrerinas.openheadunit.main.settings.SettingsAdapter
@@ -100,35 +99,7 @@ class DeviceSpecificSettingsFragment : Fragment() {
                 ))
             }
         }
-        val dashcamSettings = Settings(requireContext())
-        items.add(SettingItem.SettingEntry(
-            stableId = "dashcamEnabled",
-            nameResId = R.string.dashcam_enable,
-            helpResId = R.string.dashcam_enable_help,
-            value = getString(if (dashcamSettings.dashcamEnabled) R.string.enabled else R.string.disabled),
-            onClick = {
-                dashcamSettings.dashcamEnabled = !dashcamSettings.dashcamEnabled
-                updateSettingsList()
-            },
-        ))
-        items.add(SettingItem.SettingEntry(
-            stableId = "dashcamWindow",
-            nameResId = R.string.dashcam_window,
-            helpResId = R.string.dashcam_window_help,
-            value = getString(R.string.dashcam_seconds_format, dashcamSettings.dashcamRollingWindowSeconds),
-            onClick = {
-                val choices = DashcamPolicy.WINDOW_CHOICES_SECONDS
-                val labels = choices.map { getString(R.string.dashcam_seconds_format, it) }.toTypedArray()
-                MaterialAlertDialogBuilder(requireContext(), R.style.DarkAlertDialog)
-                    .setTitle(R.string.dashcam_window)
-                    .setSingleChoiceItems(labels, choices.indexOf(dashcamSettings.dashcamRollingWindowSeconds)) { dialog, which ->
-                        dashcamSettings.dashcamRollingWindowSeconds = choices[which]
-                        dialog.dismiss()
-                        updateSettingsList()
-                    }
-                    .show()
-            },
-        ))
+        items.addAll(PluginRegistry.settingsEntries(requireContext()) { updateSettingsList() })
         settingsAdapter.submitList(items)
     }
 

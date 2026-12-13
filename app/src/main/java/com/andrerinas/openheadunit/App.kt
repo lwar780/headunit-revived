@@ -23,6 +23,7 @@ import com.andrerinas.openheadunit.aap.AapNavigation
 import com.andrerinas.openheadunit.connection.usb.UsbPermissionAsks
 import com.andrerinas.openheadunit.ssl.ConscryptInitializer
 import com.andrerinas.openheadunit.utils.AppLog
+import com.andrerinas.openheadunit.plugin.PluginLoader
 import com.andrerinas.openheadunit.utils.AppThemeManager
 import com.andrerinas.openheadunit.utils.Settings
 import android.os.SystemClock
@@ -46,6 +47,7 @@ class App : Application(), Application.ActivityLifecycleCallbacks {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        PluginLoader.install()
         registerActivityLifecycleCallbacks(this)
 
         try {

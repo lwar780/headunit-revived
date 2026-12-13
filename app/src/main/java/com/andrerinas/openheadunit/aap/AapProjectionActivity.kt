@@ -4,11 +4,8 @@ import android.content.BroadcastReceiver
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.Manifest
 import android.content.pm.PackageManager
-import androidx.core.app.ActivityCompat
-import com.andrerinas.openheadunit.dashcam.DashcamService
-import com.andrerinas.openheadunit.view.DashcamButton
+import com.andrerinas.openheadunit.plugin.PluginRegistry
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -227,8 +224,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private var touchOverlayView: OverlayTouchView? = null
     private var nightOverlay: NightProjectionOverlay? = null
     private var glyphHud: VehicleGlyphView? = null
-    private var dashcamButton: DashcamButton? = null
-    private var pendingDashcamPlay = false
+    private val pluginButtons = ArrayList<View>()
     /** True while the night overlay is up because "Night overlay while locked" put it up. */
     private var lockedUnitOwnsOverlay = false
 
@@ -1450,29 +1446,9 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
                 }
             }
         }
-        if (settings.dashcamEnabled) {
-            dashcamButton = DashcamButton(this).also { button ->
-                button.onToggle = { play ->
-                    if (play) DashcamService.play(this@AapProjectionActivity)
-                    else DashcamService.pause(this@AapProjectionActivity)
-                }
-                button.onSaveNow = { DashcamService.saveNow(this@AapProjectionActivity) }
-                button.onNeedPermission = {
-                    pendingDashcamPlay = true
-                    ActivityCompat.requestPermissions(
-                        this@AapProjectionActivity,
-                        arrayOf(Manifest.permission.CAMERA),
-                        DASHCAM_PERMISSION_REQUEST,
-                    )
-                }
-                val buttonDensity = resources.displayMetrics.density
-                val size = (64 * buttonDensity).toInt()
-                val buttonMargin = (12 * buttonDensity).toInt()
-                container.addView(button, FrameLayout.LayoutParams(size, size,
-                    android.view.Gravity.BOTTOM or android.view.Gravity.END).apply {
-                    setMargins(buttonMargin, buttonMargin, buttonMargin, buttonMargin)
-                })
-            }
+        PluginRegistry.overlayButtons(this).forEach { button ->
+            pluginButtons += button
+            container.addView(button, button.layoutParams)
         }
         dimmerView = ProjectionDimmerView(this).also { dimmer ->
             container.addView(dimmer, FrameLayout.LayoutParams(
@@ -1487,7 +1463,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         }
         placeDimmer()
         placeGlyph()
-        placeDashcamButton()
+        placePluginButtons()
         // The overlay is built hidden, so one lost to a recreation counts as closed.
         commManager.dimState.resumeAfterOverlay()
         // A screen rebuilt on a locked unit goes back to the locked unit's view.
@@ -2909,12 +2885,14 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         container.addView(hud, hud.layoutParams)
     }
 
-    /** The dashcam button sits above the projection too, so it is re-added after each rebuild. */
-    private fun placeDashcamButton() {
-        val button = dashcamButton ?: return
+    /** Plugin buttons sit above the projection, so they are re-added after each rebuild. */
+    private fun placePluginButtons() {
+        if (pluginButtons.isEmpty()) return
         val container = findViewById<FrameLayout>(R.id.container)
-        container.removeView(button)
-        container.addView(button, button.layoutParams)
+        pluginButtons.forEach { button ->
+            container.removeView(button)
+            container.addView(button, button.layoutParams)
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -2923,12 +2901,8 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != DASHCAM_PERMISSION_REQUEST) return
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        if (granted && pendingDashcamPlay) {
-            pendingDashcamPlay = false
-            DashcamService.play(this)
-        }
+        PluginRegistry.dispatchPermissionResult(this, requestCode, granted)
     }
 
     /** Direction of the next turn from its icon; null when the icon carries no side. */
@@ -3471,7 +3445,6 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     companion object {
         /** Long enough for a surface callback to arrive first on a return, short enough to beat the stall window. */
         private const val RETURN_REARM_DELAY_MS = 300L
-        private const val DASHCAM_PERMISSION_REQUEST = 4401
         /** Shortest gap between two "Locked" hints. */
         private const val LOCKED_HINT_INTERVAL_MS = 5_000L
         /** Shortest gap between two restarts of the idle countdown by touches and keys. */
@@ -3646,7 +3619,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         projectionView.addCallback(this)
         placeDimmer()
         placeGlyph()
-        placeDashcamButton()
+        placePluginButtons()
         performanceOverlay.bringToFront()
         nightOverlay?.takeIf { it.visibility == View.VISIBLE }?.bringToFront()
     }
@@ -3657,7 +3630,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         performanceOverlay.start()
         placeDimmer()
         placeGlyph()
-        placeDashcamButton()
+        placePluginButtons()
         nightOverlay?.takeIf { it.visibility == View.VISIBLE }?.bringToFront()
     }
 }
