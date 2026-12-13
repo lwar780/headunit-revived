@@ -67,7 +67,8 @@ class AapNavigationHelper(
         val totalDistanceMeters: Int?,
         val totalTimeSeconds: Long?,
         val estimatedArrival: String?,
-        val laneGuidance: String?
+        val laneGuidance: String?,
+        val laneCount: Int?
     )
 
     fun nowElapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()
@@ -94,6 +95,8 @@ class AapNavigationHelper(
                     distanceMeters = prepared.distanceMeters?.takeIf { it >= 0 },
                     timeToManeuverSeconds = prepared.timeSeconds?.takeIf { it >= 0 },
                     road = prepared.road.takeIf { it.isNotBlank() },
+                    turnAngleDegrees = prepared.turnAngle,
+                    laneCount = prepared.laneCount,
                     details = buildManeuverDetails(
                         turnNumber = prepared.turnNumber,
                         turnAngle = prepared.turnAngle,
@@ -211,7 +214,8 @@ class AapNavigationHelper(
                 ?: detail?.takeIf { it.hasTurnNumber() }?.turnNumber
             )
         val turnAngle = (
-            state?.stepsList?.firstOrNull()?.maneuver?.roundaboutExitAngle
+            state?.stepsList?.firstOrNull()?.maneuver
+                ?.takeIf { it.hasRoundaboutExitAngle() }?.roundaboutExitAngle
                 ?: detail?.takeIf { it.hasTurnAngle() }?.turnAngle
             )
         val actionText = state?.stepsList?.firstOrNull()?.maneuver?.type?.let { maneuverTypeToAction(it) }
@@ -233,6 +237,7 @@ class AapNavigationHelper(
             ?.estimatedTimeAtArrival
             ?.takeIf { it.isNotBlank() }
         val laneGuidance = state?.stepsList?.firstOrNull()?.let(::buildLaneGuidance)
+        val laneCount = state?.stepsList?.firstOrNull()?.lanesCount?.takeIf { it > 0 }
 
         return FullNavigationMessage(
             distanceMeters = distanceMeters,
@@ -249,7 +254,8 @@ class AapNavigationHelper(
             totalDistanceMeters = totalDistanceMeters,
             totalTimeSeconds = totalTimeSeconds,
             estimatedArrival = estimatedArrival,
-            laneGuidance = laneGuidance
+            laneGuidance = laneGuidance,
+            laneCount = laneCount
         )
     }
 

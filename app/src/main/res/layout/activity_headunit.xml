@@ -5,12 +5,6 @@
     android:layout_height="match_parent"
     android:background="@android:color/black">
 
-    <!-- Projection backdrop glyph; self-listens to ThemeBus, so no activity wiring is needed. -->
-    <com.andrerinas.openheadunit.view.vehicle.VehicleGlyphView
-        android:id="@+id/glyph_projection"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
     <FrameLayout
         android:id="@+id/loading_overlay"
         android:layout_width="match_parent"

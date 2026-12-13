@@ -35,6 +35,10 @@ class NightOverlayState {
         val road: String? = null,
         val details: String? = null,
         val icon: NavigationIcon? = null,
+        /** Structured turn angle in degrees (magnitude); direction comes from [icon]. */
+        val turnAngleDegrees: Int? = null,
+        /** Lanes on the current step, when the phone sends them. */
+        val laneCount: Int? = null,
     )
     data class Content(
         val navigation: Navigation? = null,

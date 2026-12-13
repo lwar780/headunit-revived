@@ -62,6 +62,8 @@ class VehicleGlyphView @JvmOverloads constructor(
     private var obdDim = false
     private var roadCharacter: RoadCharacter = RoadCharacter.from(null, 0f, false)
     private var obdSyncPending = false
+    private var navUrgency = 0f
+    private var navLanes: Int? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
@@ -75,12 +77,6 @@ class VehicleGlyphView @JvmOverloads constructor(
     private val obdSync = Runnable {
         obdSyncPending = false
         applyObdState()
-    }
-
-    // Placed below `handler`/`obdSync`: initialisers run in order, and a callback arriving
-    // before those were set would latch obdSyncPending and silence every later update.
-    init {
-        ObdState.addListener(this)
     }
 
     private val themeListener: (ThemeTokens) -> Unit = { latest ->
@@ -100,6 +96,7 @@ class VehicleGlyphView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         ThemeBus.addListener(themeListener)
+        ObdState.addListener(this)
         DriveStateHub.addListener(driveListener)
         moving = DriveStateHub.state == DriveState.MOVING
         if (moving) handler.post(ticker)
@@ -136,7 +133,8 @@ class VehicleGlyphView @JvmOverloads constructor(
     }
 
     private fun refreshRoadCharacter() {
-        roadCharacter = RoadCharacter.from(speedKmh, curvature, DriveStateHub.state == DriveState.MOVING)
+        val base = RoadCharacter.from(speedKmh, curvature, DriveStateHub.state == DriveState.MOVING)
+        roadCharacter = navLanes?.let { base.copy(laneCount = it) } ?: base
     }
 
     /** Scroll multiplier from OBD speed: 1x with no reading, ~0.25x crawling .. 3x at 140+ km/h. */
@@ -172,6 +170,18 @@ class VehicleGlyphView @JvmOverloads constructor(
             invalidate()
         }
 
+    /**
+     * Next-turn data from the phone. Distance ramps urgency, the turn angle and direction set
+     * the bend, and the lane count replaces the speed-band guess. Nulls clear that part.
+     */
+    fun setNavigation(distanceMeters: Int?, turnAngleDeg: Int?, rightTurn: Boolean?, laneCount: Int?) {
+        navUrgency = NavRoadSignal.urgency(distanceMeters)
+        navLanes = NavRoadSignal.laneCount(laneCount)
+        curvature = NavRoadSignal.curvature(turnAngleDeg, rightTurn, navUrgency)
+        refreshRoadCharacter()
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -203,7 +213,7 @@ class VehicleGlyphView @JvmOverloads constructor(
         canvas.drawPath(roadPath, roadPaint)
 
         // Shoulders along both edges; their weight follows RoadCharacter.shoulderWidth.
-        haloPaint.color = tinted(tokens.accentSoft, 0.6f)
+        haloPaint.color = tinted(tokens.accentSoft, 0.6f + 0.4f * navUrgency)
         haloPaint.strokeWidth = (1f + 5f * road.shoulderWidth) * sx
         canvas.drawLine(leftHorizon, horizonYPx, leftMid, midYPx, haloPaint)
         canvas.drawLine(leftMid, midYPx, leftBottom, h, haloPaint)

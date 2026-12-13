@@ -90,6 +90,7 @@ import com.andrerinas.openheadunit.utils.TsMainUiAudioChannel
 import com.andrerinas.openheadunit.view.OverlayTouchView
 import com.andrerinas.openheadunit.view.PerformanceOverlay
 import com.andrerinas.openheadunit.view.NightProjectionOverlay
+import com.andrerinas.openheadunit.view.vehicle.VehicleGlyphView
 import com.andrerinas.openheadunit.utils.HeadUnitScreenConfig
 import com.andrerinas.openheadunit.utils.ProjectionHealthRecorder
 import com.andrerinas.openheadunit.utils.ScreenOrientationPolicy
@@ -221,6 +222,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
     private var activityFullscreenOverride: Settings.FullscreenMode? = null
     private var touchOverlayView: OverlayTouchView? = null
     private var nightOverlay: NightProjectionOverlay? = null
+    private var glyphHud: VehicleGlyphView? = null
     /** True while the night overlay is up because "Night overlay while locked" put it up. */
     private var lockedUnitOwnsOverlay = false
 
@@ -1422,6 +1424,26 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
             night.onHidden = { commManager.dimState.resumeAfterOverlay() }
         }
+        glyphHud = VehicleGlyphView(this).also { hud ->
+            hud.isClickable = false
+            hud.isFocusable = false
+            val glyphDensity = resources.displayMetrics.density
+            val hudW = (120 * glyphDensity).toInt()
+            val hudH = (160 * glyphDensity).toInt()
+            val margin = (12 * glyphDensity).toInt()
+            container.addView(hud, FrameLayout.LayoutParams(hudW, hudH,
+                android.view.Gravity.BOTTOM or android.view.Gravity.START).apply {
+                setMargins(margin, margin, margin, margin)
+            })
+            lifecycleScope.launch {
+                repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    App.provide(this@AapProjectionActivity).nightOverlayState.content.collect { content ->
+                        val nav = content.navigation
+                        hud.setNavigation(nav?.distanceMeters, nav?.turnAngleDegrees, rightTurnFor(nav?.icon), nav?.laneCount)
+                    }
+                }
+            }
+        }
         dimmerView = ProjectionDimmerView(this).also { dimmer ->
             container.addView(dimmer, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -1434,6 +1456,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
             }
         }
         placeDimmer()
+        placeGlyph()
         // The overlay is built hidden, so one lost to a recreation counts as closed.
         commManager.dimState.resumeAfterOverlay()
         // A screen rebuilt on a locked unit goes back to the locked unit's view.
@@ -2847,6 +2870,31 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         container.addView(dimmer, DimmerLayerPolicy.index(kinds))
     }
 
+    /** The HUD glyph sits above the projection, so it is re-added last after each rebuild. */
+    private fun placeGlyph() {
+        val hud = glyphHud ?: return
+        val container = findViewById<FrameLayout>(R.id.container)
+        container.removeView(hud)
+        container.addView(hud, hud.layoutParams)
+    }
+
+    /** Direction of the next turn from its icon; null when the icon carries no side. */
+    private fun rightTurnFor(icon: NightOverlayState.NavigationIcon?): Boolean? = when (icon) {
+        NightOverlayState.NavigationIcon.TURN_RIGHT,
+        NightOverlayState.NavigationIcon.TURN_SLIGHT_RIGHT,
+        NightOverlayState.NavigationIcon.TURN_SHARP_RIGHT,
+        NightOverlayState.NavigationIcon.U_TURN_RIGHT,
+        NightOverlayState.NavigationIcon.RAMP_RIGHT,
+        NightOverlayState.NavigationIcon.FORK_RIGHT -> true
+        NightOverlayState.NavigationIcon.TURN_LEFT,
+        NightOverlayState.NavigationIcon.TURN_SLIGHT_LEFT,
+        NightOverlayState.NavigationIcon.TURN_SHARP_LEFT,
+        NightOverlayState.NavigationIcon.U_TURN_LEFT,
+        NightOverlayState.NavigationIcon.RAMP_LEFT,
+        NightOverlayState.NavigationIcon.FORK_LEFT -> false
+        else -> null
+    }
+
     /** What a gesture does: the same choices a key binding has. */
     private fun performTouchGesture(action: InputAction): Boolean = when (action) {
         InputAction.None, InputAction.Ignore -> false
@@ -3543,6 +3591,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
 
         projectionView.addCallback(this)
         placeDimmer()
+        placeGlyph()
         performanceOverlay.bringToFront()
         nightOverlay?.takeIf { it.visibility == View.VISIBLE }?.bringToFront()
     }
@@ -3552,6 +3601,7 @@ class AapProjectionActivity : SurfaceActivity(), IProjectionView.Callbacks, Vide
         videoDecoder.onFpsChanged = performanceOverlay.fpsListener
         performanceOverlay.start()
         placeDimmer()
+        placeGlyph()
         nightOverlay?.takeIf { it.visibility == View.VISIBLE }?.bringToFront()
     }
 }
