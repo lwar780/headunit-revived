@@ -470,6 +470,11 @@
     <string name="gps_for_navigation_help">Chooses where Android Auto gets the car\'s position for maps and navigation. On: this app sends this unit\'s own GPS position to the phone. Off: the phone uses its own location. Turn it on when this unit has a GPS antenna with a better view of the sky than the phone. The app sends only a real GPS fix, never a network position. If this unit loses its GPS fix for a while, the phone uses its own location again. Turning this off does not turn off this unit\'s GPS. Applies at the next connection.</string>
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>
+    <string name="dashcam_enable">Dashcam recording</string>
+    <string name="dashcam_enable_help">Optional. The camera is only open while recording, so pausing it saves battery and heat.</string>
+    <string name="dashcam_window">Rolling window</string>
+    <string name="dashcam_window_help">Seconds kept before a bump or a manual save.</string>
+    <string name="dashcam_seconds_format">%1$d s</string>
     <string name="resolution">Resolution</string>
     <string name="resolution_help">Sets the size of the picture that Android Auto sends. The list marks the size that best fits this unit\'s screen as Recommended. A size above the screen only uses more bandwidth, and the picture does not get sharper. Large sizes need a strong 5 GHz Wi-Fi or USB link. Applies at the next connection.</string>
     <string name="change_resolution">Change resolution</string>

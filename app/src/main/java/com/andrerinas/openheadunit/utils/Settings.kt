@@ -85,6 +85,21 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("settings-rail-collapsed", false)
         set(value) { prefs.edit().putBoolean("settings-rail-collapsed", value).apply() }
 
+    /** Optional manual dashcam. Off unless the driver turns it on. */
+    var dashcamEnabled: Boolean
+        get() = prefs.getBoolean("dashcam-enabled", false)
+        set(value) { prefs.edit().putBoolean("dashcam-enabled", value).apply() }
+
+    /** Seconds of video kept before a bump or a manual save. */
+    var dashcamRollingWindowSeconds: Int
+        get() = prefs.getInt("dashcam-window-s", com.andrerinas.openheadunit.dashcam.DashcamPolicy.DEFAULT_WINDOW_SECONDS)
+        set(value) { prefs.edit().putInt("dashcam-window-s", value).apply() }
+
+    /** Seconds recorded after a bump or a manual save. */
+    var dashcamPostEventSeconds: Int
+        get() = prefs.getInt("dashcam-post-s", com.andrerinas.openheadunit.dashcam.DashcamPolicy.DEFAULT_POST_SECONDS)
+        set(value) { prefs.edit().putInt("dashcam-post-s", value).apply() }
+
     var allowedDevices: Set<String>
         @Synchronized get() = prefs.getStringSet("allow-devices", null)?.toSet() ?: emptySet()
         @Synchronized set(devices) {
