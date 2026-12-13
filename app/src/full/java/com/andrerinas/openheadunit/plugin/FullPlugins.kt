@@ -86,11 +86,11 @@ private object DashcamSettingsPlugin : SettingsPlugin {
             helpResId = R.string.dashcam_window_help,
             value = context.getString(
                 R.string.dashcam_seconds_format,
-                DashcamPolicy.clampWindow(settings.dashcamRollingWindowSeconds),
+                DashcamPolicy.clampWindow(settings.dashcamRollingWindowSeconds).toString(),
             ),
             onClick = {
                 val choices = DashcamPolicy.WINDOW_CHOICES_SECONDS
-                val labels = choices.map { context.getString(R.string.dashcam_seconds_format, it) }.toTypedArray()
+                val labels = choices.map { context.getString(R.string.dashcam_seconds_format, it.toString()) }.toTypedArray()
                 MaterialAlertDialogBuilder(context, R.style.DarkAlertDialog)
                     .setTitle(R.string.dashcam_window)
                     .setSingleChoiceItems(

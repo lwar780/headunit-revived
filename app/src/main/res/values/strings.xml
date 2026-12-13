@@ -474,7 +474,7 @@
     <string name="dashcam_enable_help">Optional. The camera is only open while recording, so pausing it saves battery and heat.</string>
     <string name="dashcam_window">Rolling window</string>
     <string name="dashcam_window_help">Seconds kept before a bump or a manual save.</string>
-    <string name="dashcam_seconds_format">%1$d s</string>
+    <string name="dashcam_seconds_format">%1$s s</string>
     <string name="resolution">Resolution</string>
     <string name="resolution_help">Sets the size of the picture that Android Auto sends. The list marks the size that best fits this unit\'s screen as Recommended. A size above the screen only uses more bandwidth, and the picture does not get sharper. Large sizes need a strong 5 GHz Wi-Fi or USB link. Applies at the next connection.</string>
     <string name="change_resolution">Change resolution</string>
